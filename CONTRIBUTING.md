@@ -1,4 +1,4 @@
-# Contributing to Raindrop Digest
+# Contributing to Pour Over for Raindrop
 
 Thanks for your interest in contributing! This is a straightforward project, and contributions are welcome.
 
@@ -8,13 +8,13 @@ Thanks for your interest in contributing! This is a straightforward project, and
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/pour-over-for-raindrop.git`
 3. Install dependencies: `npm install`
 4. Copy `env.example` to `.env` and fill in your credentials
-5. Test locally: `npm start`
+5. Test locally: `FORCE_SEND=true npm start` (sends right away, ignoring the schedule)
 
 ## Project Philosophy
 
 This project values **simplicity over complexity**:
 
-- **Single file design** - The entire script lives in `pour-over.js` (~400 lines). This is intentional. Don't split it into modules unless there's a very compelling reason.
+- **Single file design** - The entire script lives in `pour-over.js` (under 500 lines). This is intentional. Don't split it into modules unless there's a very compelling reason.
 - **Minimal dependencies** - Only add dependencies if absolutely necessary.
 - **No TypeScript** - Plain JavaScript is fine for this scale.
 - **No tests** - The project is simple enough that manual testing is sufficient.
@@ -37,7 +37,7 @@ This project values **simplicity over complexity**:
 
 1. Create a branch for your changes
 2. Make your changes
-3. Test locally with `npm start`
+3. Test locally with `FORCE_SEND=true npm start`
 4. Commit with a clear message describing what and why
 5. Push to your fork
 6. Open a Pull Request

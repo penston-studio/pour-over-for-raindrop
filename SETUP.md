@@ -15,8 +15,8 @@
 brew install node
 
 # Verify installation
-node --version  # Should show v20.x or higher
-npm --version   # Should show v10.x or higher
+node --version  # Should show v24.x or higher (what the workflow uses)
+npm --version
 ```
 
 **Option B: Download from nodejs.org**
@@ -29,13 +29,11 @@ npm --version   # Should show v10.x or higher
 
 ```bash
 # Clone the repository
-git clone https://github.com/yourusername/pour-over-for-raindrop.git
+git clone https://github.com/penston-studio/pour-over-for-raindrop.git
 cd pour-over-for-raindrop
 
 # Install dependencies (local testing only)
 npm install
-
-# This creates node_modules/ and package-lock.json
 ```
 
 ### 3. Configure Environment Variables
@@ -58,10 +56,9 @@ open -a TextEdit .env
 - `TO_EMAIL` - Where to send the digest
 
 **Optional values:**
-- `SMTP_HOST` - SMTP server (defaults to iCloud: smtp.mail.me.com)
-- `SMTP_PORT` - SMTP port (defaults to 587)
 - `ARCHIVE_ID` - Another collection for recommendation tags
-- `NEWS_API_KEY` - Free key from https://newsapi.org/register for article recommendations
+- `NEWS_API_KEY` - Free key from https://newsapi.org/register. Recommendations need both this and `ARCHIVE_ID`
+- `DIGEST_SCHEDULE` / `DIGEST_TIME` - When to send (see [Schedule](#schedule))
 - `SMTP_HOST` - SMTP server hostname (default: `smtp.mail.me.com` for iCloud)
 - `SMTP_PORT` - SMTP server port (default: `587`)
 - `SMTP_SECURE` - Use TLS, set to `true` for port 465 (default: `false`)
@@ -74,9 +71,15 @@ npm start
 
 # You should see output like:
 # ✅ Environment variables validated
-# 🔑 CONFIG: { COLLECTION_ID: '...', ... }
-# 🔍 Fetching items from ...
-# 📧 Sent
+# 🔑 CONFIG: { DIGEST_SCHEDULE: 'weekly', ... }
+# 🔍 Fetching items from collection ...
+# 📧 Email sent successfully
+```
+
+A local run follows your schedule too, so it may say it is skipping. To send right away:
+
+```bash
+FORCE_SEND=true npm start
 ```
 
 ## Email Provider Configuration
@@ -87,7 +90,7 @@ By default, Pour Over uses iCloud Mail. To use Gmail, Outlook, or another provid
 |----------|-------------|-------------|-------|
 | **iCloud** *(default)* | `smtp.mail.me.com` | `587` | Requires [app-specific password](https://appleid.apple.com/account/manage) |
 | **Gmail** | `smtp.gmail.com` | `587` | Requires [app password](https://myaccount.google.com/apppasswords) (2FA must be on) |
-| **Outlook / Hotmail** | `smtp-mail.outlook.com` | `587` | Use your full email as `SMTP_USER` |
+| **Outlook** | `smtp-mail.outlook.com` | `587` | Use your full email as `SMTP_USER` |
 | **Yahoo Mail** | `smtp.mail.yahoo.com` | `587` | Requires [app password](https://login.yahoo.com/account/security) |
 | **Fastmail** | `smtp.fastmail.com` | `587` | Use your full email as `SMTP_USER` |
 
@@ -95,8 +98,8 @@ By default, Pour Over uses iCloud Mail. To use Gmail, Outlook, or another provid
 
 ### Making Changes
 
-1. Edit `pour-over.js` locally using Cursor
-2. Test changes: `npm start`
+1. Edit `pour-over.js` in your editor
+2. Test changes: `FORCE_SEND=true npm start`
 3. Commit and push to GitHub
 4. GitHub Actions will use the updated version
 
@@ -122,7 +125,7 @@ writeFileSync('preview.html', html);
 console.log('Preview saved to preview.html');
 ```
 
-Then open `preview.html` in your browser to see what the email looks like.
+Then run the script and open `preview.html` in your browser to see what the email looks like.
 
 ## GitHub Actions Configuration
 
@@ -131,7 +134,7 @@ Then open `preview.html` in your browser to see what the email looks like.
 1. Go to your GitHub repository
 2. Settings → Secrets and variables → Actions
 3. Click "New repository secret"
-4. Add each variable from your `.env` file:
+4. Add each variable from your `.env` file. One is named differently: `.env` uses `NEWS_API_KEY`, the GitHub secret is `NEWSAPI_KEY`:
    - `RAINDROP_TOKEN`
    - `COLLECTION_ID`
    - `ARCHIVE_ID` (optional)
@@ -147,10 +150,10 @@ Then open `preview.html` in your browser to see what the email looks like.
 
 ### Testing GitHub Actions
 
-After pushing your changes:
-1. Go to Actions tab in GitHub
+After setting your secrets:
+1. Go to the Actions tab in GitHub (in a new fork, enable workflows first)
 2. Select "Pour Over for Raindrop"
-3. Click "Run workflow" (manual trigger)
+3. Click "Run workflow" (a manual run ignores the schedule and sends right away)
 4. Watch it run and check for errors
 
 ### Schedule
@@ -158,7 +161,9 @@ After pushing your changes:
 No cron editing needed. Set these two secrets in your repo to control timing:
 
 - `DIGEST_SCHEDULE` — `daily`, `weekly` (default, Sunday), or specific days like `mon,wed,fri` or `tue-thu`
-- `DIGEST_TIME` — `morning` (8am PT, default), `noon` (12pm PT), or `night` (8pm PT)
+- `DIGEST_TIME` — `morning` (15:00 UTC, default), `noon` (19:00 UTC), or `night` (03:00 UTC)
+
+Days are counted in UTC, and GitHub may start a run late. See the [README](./README.md#-schedule) for time zone details.
 
 ## Troubleshooting
 
@@ -182,7 +187,7 @@ No cron editing needed. Set these two secrets in your repo to control timing:
 - Get a free key at [newsapi.org](https://newsapi.org/register)
 
 ### No items to send
-- Script requires >5 items in your Read Later collection
+- The script needs at least 6 items in your Read Later collection
 - Add more bookmarks to Raindrop.io
 - Or lower `MIN_ITEMS_THRESHOLD` in the code
 
@@ -195,8 +200,8 @@ No cron editing needed. Set these two secrets in your repo to control timing:
 
 Now that you're set up:
 - [ ] Test the script runs successfully locally
-- [ ] Push changes to GitHub
 - [ ] Set up GitHub repository secrets
+- [ ] Enable workflows in the Actions tab
 - [ ] Test manual GitHub Actions run
 - [ ] Wait for the scheduled run!
 
@@ -209,6 +214,10 @@ pour-over-for-raindrop/
 │       └── digest.yml        # GitHub Actions automation
 ├── .gitignore                # Ignore node_modules, .env, etc.
 ├── .env                      # Your secrets (DO NOT COMMIT)
+├── CONTRIBUTING.md           # Contribution guidelines
+├── SECURITY.md               # Security information
+├── CODE_OF_CONDUCT.md        # Community guidelines
+├── LICENSE                   # MIT License
 ├── env.example               # Template for .env
 ├── package.json              # Dependencies
 ├── package-lock.json         # Locked dependency versions

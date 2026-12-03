@@ -43,7 +43,7 @@ If you accidentally expose credentials:
 ### Email Content
 
 - Bookmark titles and excerpts from Raindrop.io are included in emails
-- AI-generated recommendation titles are included
+- Recommendation titles from NewsAPI are included
 - All user-controlled content is HTML-escaped to prevent injection
 
 ### Data Flow
