@@ -24,6 +24,7 @@ const NEWS_API_KEY    = process.env.NEWS_API_KEY;
 const DIGEST_SCHEDULE = (process.env.DIGEST_SCHEDULE || 'weekly').toLowerCase().trim();
 const DIGEST_TIME     = (process.env.DIGEST_TIME     || 'morning').toLowerCase().trim();
 const FORCE_SEND      = process.env.FORCE_SEND === 'true';
+const SCHEDULE_CRON   = process.env.SCHEDULE_CRON || ''; // cron entry that fired (GitHub Actions)
 const SMTP_HOST       = process.env.SMTP_HOST || 'smtp.mail.me.com';
 const SMTP_PORT       = parseInt(process.env.SMTP_PORT || '587', 10);
 const SMTP_SECURE     = process.env.SMTP_SECURE === 'true';
@@ -70,6 +71,8 @@ function validateEnv() {
 
 // Check if the digest should run now based on DIGEST_SCHEDULE and DIGEST_TIME
 // The workflow fires 3x/day (3, 15, 19 UTC); this function gates whether to actually send.
+// GitHub often starts scheduled runs hours late, so the slot comes from the cron entry
+// that fired, not the clock. Without one (local runs) the current hour is used.
 function shouldRunNow() {
   if (FORCE_SEND) {
     console.log('🚀 Manual trigger — bypassing schedule check');
@@ -77,15 +80,23 @@ function shouldRunNow() {
   }
 
   const now = new Date();
-  const utcHour = now.getUTCHours();
-  const utcDay  = now.getUTCDay(); // 0=Sun … 6=Sat
+  let slot = now;
+  const cronHour = parseInt(SCHEDULE_CRON.split(/\s+/)[1], 10);
+  if (!isNaN(cronHour)) {
+    // The most recent time that slot came around (yesterday if the delay crossed midnight)
+    slot = new Date(now);
+    slot.setUTCHours(cronHour, 0, 0, 0);
+    if (slot > now) slot.setUTCDate(slot.getUTCDate() - 1);
+  }
+  const utcHour = slot.getUTCHours();
+  const utcDay  = slot.getUTCDay(); // 0=Sun … 6=Sat
 
   // Map fuzzy time labels to the UTC hours the workflow fires at
   const timeToUtcHour = { morning: 15, noon: 19, night: 3 };
   const targetHour = timeToUtcHour[DIGEST_TIME] ?? 15;
 
   if (utcHour !== targetHour) {
-    console.log(`⏰ Skipping — not the right time slot (now ${utcHour}:00 UTC, '${DIGEST_TIME}' fires at ${targetHour}:00 UTC)`);
+    console.log(`⏰ Skipping — not the right time slot (this run is the ${utcHour}:00 UTC slot, '${DIGEST_TIME}' fires at ${targetHour}:00 UTC)`);
     return false;
   }
 
@@ -111,7 +122,7 @@ function shouldRunNow() {
 
   if (targetDays.has(utcDay)) return true;
 
-  console.log(`📅 Skipping — today is ${DAY_NAMES[utcDay]}, schedule is '${DIGEST_SCHEDULE}'`);
+  console.log(`📅 Skipping — this slot falls on ${DAY_NAMES[utcDay]}, schedule is '${DIGEST_SCHEDULE}'`);
   return false;
 }
 

@@ -1,13 +1,13 @@
 # Pour Over for Raindrop ☕
 
-Your read later bookmarks, brewed fresh and delivered to your inbox. Clean formatting, dark/light mode support, and AI-powered article recommendations. Works as a GitHub Action for automated delivery or run locally.
+Your read later bookmarks, brewed fresh and delivered to your inbox. Clean formatting, dark and light mode support, and optional article recommendations. Works as a GitHub Action for automated delivery or run locally.
 
 **[Project page →](https://penston.studio/pour-over/)**
 
 ## ✨ Features
 
 - **📚 Recent Bookmarks**: Pulls up to 7 of your most recent "Read Later" saves
-- **🤖 Smart Recommendations**: NewsAPI-powered article recommendations based on your archive tags
+- **🔎 Recommendations** *(optional)*: Up to 5 articles from NewsAPI, matched to your most-used tags, one per site
 - **🎨 Beautiful Emails**: Responsive email layout with native dark mode support
 - **📱 Mobile Friendly**: Optimized for both macOS Mail and iOS Mail
 - **🔄 Fully Automated**: Runs on a configurable schedule via GitHub Actions (or manually)
@@ -18,7 +18,7 @@ Your read later bookmarks, brewed fresh and delivered to your inbox. Clean forma
 
 Emails are styled to feel like a lightweight editorial newsletter:
 - Serif title typography
-- Blockquoted summaries
+- Cover images and short excerpts
 - Clear tags and source metadata
 - Responsive design that adapts to light/dark mode
 - Friendly sign-off message
@@ -27,27 +27,27 @@ Emails are styled to feel like a lightweight editorial newsletter:
 
 ### Option 1: GitHub Actions (Recommended)
 
-1. **Fork this repository**
+1. **[Fork this repository](https://github.com/penston-studio/pour-over-for-raindrop/fork)**
 2. **Add repository secrets** (Settings → Secrets and variables → Actions):
    - `RAINDROP_TOKEN` — Get from [Raindrop.io Settings](https://app.raindrop.io/settings/integrations)
    - `COLLECTION_ID` — Find in your collection URL: `https://app.raindrop.io/my/{COLLECTION_ID}`
-   - `ARCHIVE_ID` — (optional) ID of an archive collection for generating recommendations
+   - `ARCHIVE_ID` — (optional) ID of an archive collection, needed for recommendations
    - `SMTP_USER` — Your email address (login for your SMTP provider)
    - `SMTP_PASS` — App-specific password (see [Email Providers](#-email-providers) below)
    - `TO_EMAIL` — Where to send the digest
    - `FROM_EMAIL` — From address (usually same as SMTP_USER)
-   - `NEWSAPI_KEY` — (optional, recommended) Free key from [newsapi.org](https://newsapi.org/register) for article recommendations
+   - `NEWSAPI_KEY` — (optional) Free key from [newsapi.org](https://newsapi.org/register), also needed for recommendations. Locally, the same value is called `NEWS_API_KEY`
 
    > **Note:** The default SMTP configuration uses iCloud Mail (`smtp.mail.me.com`). To use Gmail, Outlook, or another provider, also set `SMTP_HOST` and `SMTP_PORT` secrets. See [Email Providers](#-email-providers) below.
 
-3. **Push to `main`** — GitHub Actions will automatically run on the configured schedule
-4. **Manual trigger**: Go to Actions tab → "Pour Over for Raindrop" → "Run workflow"
+3. **Turn on Actions** — GitHub switches workflows off in new forks. Open the Actions tab, enable workflows, and make sure "Pour Over for Raindrop" is enabled
+4. **Send a test**: Actions tab → "Pour Over for Raindrop" → "Run workflow". A manual run ignores the schedule and sends right away
 
 ### Option 2: Local Development
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/pour-over-for-raindrop.git
+   git clone https://github.com/penston-studio/pour-over-for-raindrop.git
    cd pour-over-for-raindrop
    ```
 
@@ -87,9 +87,9 @@ See [SETUP.md](./SETUP.md) for detailed local development instructions.
 | Variable | Description | Default |
 |----------|-------------|---------|
 | `ARCHIVE_ID` | Archive collection ID for tag-based recommendations | None |
-| `NEWS_API_KEY` | NewsAPI key for recommendations (free at [newsapi.org](https://newsapi.org)) | None |
+| `NEWS_API_KEY` | NewsAPI key for recommendations (free at [newsapi.org](https://newsapi.org)). The GitHub secret is named `NEWSAPI_KEY` | None |
 | `DIGEST_SCHEDULE` | When to send: `daily`, `weekly`, or day names like `mon,wed,fri` | `weekly` (Sunday) |
-| `DIGEST_TIME` | Time of day: `morning`, `noon`, or `night` | `morning` (8am PT) |
+| `DIGEST_TIME` | Time of day: `morning`, `noon`, or `night` (see [Schedule](#-schedule)) | `morning` |
 | `SMTP_HOST` | SMTP server hostname | `smtp.mail.me.com` (iCloud) |
 | `SMTP_PORT` | SMTP server port | `587` |
 | `SMTP_SECURE` | Use TLS (set to `true` for port 465) | `false` |
@@ -99,8 +99,8 @@ See [SETUP.md](./SETUP.md) for detailed local development instructions.
 You can modify these constants in `pour-over.js`:
 
 - `MAX_ITEMS_TO_SHOW` (default: 7) — Number of recent items to include
-- `MIN_ITEMS_THRESHOLD` (default: 5) — Minimum items required to send digest
-- `RECOMMENDATIONS_COUNT` (default: 5) — Number of AI recommendations
+- `MIN_ITEMS_THRESHOLD` (default: 5) — The digest is sent only when the collection has more items than this
+- `RECOMMENDATIONS_COUNT` (default: 5) — Number of recommendations
 - `TOP_TAGS_COUNT` (default: 10) — Number of top tags to use for recommendations
 
 ## 📧 Email Providers
@@ -129,14 +129,14 @@ SMTP_USER=your_email@gmail.com
 SMTP_PASS=your_app_password
 ```
 
-### Outlook / Microsoft 365
+### Outlook
 
 1. Enable 2-Factor Authentication on your Microsoft account
 2. Go to [Security Settings](https://account.microsoft.com/security)
 3. Create an app password under "Additional security options"
 
 ```
-SMTP_HOST=smtp.office365.com
+SMTP_HOST=smtp-mail.outlook.com
 SMTP_PORT=587
 SMTP_USER=your_email@outlook.com
 SMTP_PASS=your_app_password
@@ -144,7 +144,7 @@ SMTP_PASS=your_app_password
 
 ### Other Providers
 
-See `env.example` for more provider configurations (Fastmail, etc.).
+**Fastmail:** `SMTP_HOST=smtp.fastmail.com`, `SMTP_PORT=587`, with your full email as `SMTP_USER`. See `env.example` for ready-to-copy blocks.
 
 ## 🕒 Schedule
 
@@ -153,7 +153,7 @@ No cron editing required. Set two GitHub secrets to control when your digest arr
 | Secret | Options | Default |
 |--------|---------|---------|
 | `DIGEST_SCHEDULE` | `daily`, `weekly`, `monday`, `mon,wed,fri`, `tue-thu`, `sat,sun` | `weekly` (Sunday) |
-| `DIGEST_TIME` | `morning` (8am PT), `noon` (12pm PT), `night` (8pm PT) | `morning` |
+| `DIGEST_TIME` | `morning` (15:00 UTC), `noon` (19:00 UTC), `night` (03:00 UTC) | `morning` |
 
 **Examples:**
 - Every weekday morning → `DIGEST_SCHEDULE=mon,tue,wed,thu,fri` + `DIGEST_TIME=morning`
@@ -161,11 +161,15 @@ No cron editing required. Set two GitHub secrets to control when your digest arr
 - Daily at night → `DIGEST_SCHEDULE=daily` + `DIGEST_TIME=night`
 - Just Sundays in the morning (default) → no secrets needed
 
+**Time zones:** the times are fixed in UTC. In US Pacific time, `morning`, `noon` and `night` are 8am, 12pm and 8pm in summer, and an hour earlier in winter. Days are also counted in UTC, so with `night`, pick the day *after* the Pacific evening you want (`mon` arrives Sunday evening).
+
+**Delays:** GitHub often starts scheduled runs late, sometimes by hours. Your digest still sends, it just arrives later. If you forked before December 2026, sync your fork to get this fix.
+
 ## 🛠️ How It Works
 
 1. **Fetches Recent Bookmarks**: Retrieves your most recent "Read Later" items from Raindrop.io
-2. **Analyzes Tags**: (Optional) If `ARCHIVE_ID` is set, analyzes tags from both Read Later and Archive collections
-3. **Generates Recommendations**: (Optional) Finds related articles via NewsAPI based on your top tags
+2. **Analyzes Tags**: (Optional) With `ARCHIVE_ID` and a NewsAPI key set, ranks tags from both collections, counting Read Later three times as heavily
+3. **Finds Recommendations**: (Optional) Searches NewsAPI once per top tag, skipping listicles, things you've saved and repeat sites
 4. **Builds Email**: Creates a beautifully formatted HTML email with all content
 5. **Sends Digest**: Delivers the email via SMTP
 
@@ -181,36 +185,24 @@ No cron editing required. Set two GitHub secrets to control when your digest arr
 
 ### No Items in Digest
 
-- The script requires at least 5 items in your Read Later collection (configurable via `MIN_ITEMS_THRESHOLD`)
+- The script needs at least 6 items in your Read Later collection (more than `MIN_ITEMS_THRESHOLD`)
 - Check that `COLLECTION_ID` matches your actual Read Later collection
 - Verify your `RAINDROP_TOKEN` is valid and has access to the collection
 
 ### Recommendations Not Working
 
-- Ensure both `ARCHIVE_ID` and `NEWS_API_KEY` are set
-- Recommendations are based on your archive tags — no archive collection means no recommendations
+- Set both `ARCHIVE_ID` and the NewsAPI key (`NEWSAPI_KEY` as a GitHub secret, `NEWS_API_KEY` in `.env`)
+- Recommendations come from your tags, so your bookmarks need some
 - Get a free NewsAPI key at [newsapi.org](https://newsapi.org/register)
 - The script will gracefully skip recommendations if NewsAPI fails
 
 ### GitHub Actions Failing
 
 - Verify all required secrets are set in repository settings
+- Scheduled runs stopped? GitHub disables schedules in forks by default, and in public repositories after 60 days without activity. Re-enable the workflow in the Actions tab
 - Check the Actions tab for detailed error logs
 - Test locally first: `npm start` to ensure code works
 - Ensure Node.js version in workflow matches your local version
-
-## 📨 Email Providers
-
-By default, Pour Over uses **iCloud Mail**. To use a different provider, set `SMTP_HOST` and `SMTP_PORT` in your `.env` file (local) or as GitHub secrets (Actions).
-
-| Provider | `SMTP_HOST` | `SMTP_PORT` | Notes |
-|----------|-------------|-------------|-------|
-| **iCloud** *(default)* | `smtp.mail.me.com` | `587` | Requires [app-specific password](https://appleid.apple.com/account/manage) |
-| **Gmail** | `smtp.gmail.com` | `587` | Requires [app password](https://myaccount.google.com/apppasswords) (2FA must be on) |
-| **Outlook** | `smtp-mail.outlook.com` | `587` | Use your full email as `SMTP_USER` |
-| **Fastmail** | `smtp.fastmail.com` | `587` | Use your full email as `SMTP_USER` |
-
-> **Note:** Most providers require an app-specific password (not your regular login password). Check your email provider's security settings to generate one.
 
 ## 📁 Project Structure
 
@@ -219,6 +211,7 @@ pour-over-for-raindrop/
 ├── .github/
 │   └── workflows/
 │       └── digest.yml        # GitHub Actions automation
+├── CODE_OF_CONDUCT.md        # Community guidelines
 ├── .env                      # Your secrets (gitignored)
 ├── env.example               # Template for .env
 ├── package.json              # Dependencies and scripts
@@ -233,21 +226,7 @@ pour-over-for-raindrop/
 
 ## 🧪 Development
 
-### Running Locally
-
-> **Note:** `npm install` is only required for local testing. GitHub Actions handles dependencies automatically.
-
-```bash
-# Install dependencies (local only)
-npm install
-
-# Copy environment template
-cp env.example .env
-
-# Edit .env with your credentials
-# Then run:
-npm start
-```
+See [Local Development](#option-2-local-development) above to run it on your machine.
 
 ### Testing Without Sending Email
 

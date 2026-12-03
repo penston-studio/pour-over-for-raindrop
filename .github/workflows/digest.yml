@@ -2,9 +2,12 @@ name: Pour Over for Raindrop
 
 on:
   schedule:
-    # Runs 3x daily at the UTC hours that map to morning (15), noon (19), and night (03) Pacific.
-    # The script uses DIGEST_SCHEDULE and DIGEST_TIME to decide whether to actually send.
-    - cron: '0 3,15,19 * * *'
+    # One entry per time slot: night (03), morning (15) and noon (19) UTC.
+    # Keep them separate: the script reads which entry fired, so a run that
+    # GitHub starts late still counts for its own slot.
+    - cron: '0 3 * * *'
+    - cron: '0 15 * * *'
+    - cron: '0 19 * * *'
   workflow_dispatch: # Allows manual trigger from GitHub Actions tab
 
 env:
@@ -29,6 +32,7 @@ jobs:
       - name: Run digest script
         env:
           FORCE_SEND: ${{ github.event_name == 'workflow_dispatch' }}
+          SCHEDULE_CRON: ${{ github.event.schedule }}
           COLLECTION_ID: ${{ secrets.COLLECTION_ID }}
           ARCHIVE_ID: ${{ secrets.ARCHIVE_ID }}
           RAINDROP_TOKEN: ${{ secrets.RAINDROP_TOKEN }}
