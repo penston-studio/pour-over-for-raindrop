@@ -2,26 +2,27 @@
 
 ## Project Overview
 
-**Name**: Raindrop Digest
+**Name**: Pour Over for Raindrop
 **Author**: George Penston
 **Type**: Open-source automation tool
-**Repository**: https://github.com/gpenston/raindrop-digest
+**Repository**: https://github.com/penston-studio/pour-over-for-raindrop
 **License**: MIT
 
-A Node.js script that sends a beautifully formatted email digest of Raindrop.io bookmarks with AI-powered article recommendations. Runs automatically via GitHub Actions on a schedule.
+A Node.js script that sends a beautifully formatted email digest of Raindrop.io bookmarks with optional article recommendations from NewsAPI. Runs automatically via GitHub Actions on a schedule.
 
 ## Quick Reference
 
 ### Commands
 ```bash
 npm install          # Install dependencies
-npm start            # Run the digest script (sends email)
+npm start                  # Run the script (follows the schedule)
+FORCE_SEND=true npm start  # Send right away
 ```
 
 ### Key Files
 | File | Purpose |
 |------|---------|
-| `pour-over.js` | Main script (~400 lines) - orchestrates everything |
+| `pour-over.js` | Main script (under 500 lines) - orchestrates everything |
 | `.github/workflows/digest.yml` | GitHub Actions automation |
 | `.env` | Local credentials (gitignored) |
 | `env.example` | Template for .env setup |
@@ -31,7 +32,7 @@ npm start            # Run the digest script (sends email)
 MAX_ITEMS_TO_SHOW = 7          // Recent items in digest
 ARCHIVE_FETCH_LIMIT = 100      // Archive items for tag analysis
 TOP_TAGS_COUNT = 10            // Tags used for recommendations
-RECOMMENDATIONS_COUNT = 5      // AI recommendations per digest
+RECOMMENDATIONS_COUNT = 5      // Recommendations per digest
 MIN_ITEMS_THRESHOLD = 5        // Minimum items to send digest (skips if <=5)
 MAX_RETRIES = 3                // API retry attempts
 RETRY_DELAY_MS = 1000          // Initial retry delay (doubles each attempt)
@@ -44,7 +45,7 @@ RETRY_DELAY_MS = 1000          // Initial retry delay (doubles each attempt)
 2. **Fetches bookmarks** - Gets recent items from Read Later collection via Raindrop API
 3. **Analyzes tags** - Weights tags from Read Later (3x) and Archive (1x) collections
 4. **Filters tags** - Removes year tags (2024, 2025) to avoid trend-chasing
-5. **Generates recommendations** - Uses NewsAPI to find relevant articles (optional, requires NEWS_API_KEY)
+5. **Finds recommendations** - One NewsAPI search per top tag (optional, requires ARCHIVE_ID and NEWS_API_KEY)
 6. **Filters listicles** - Rejects "Top X" and numbered tip lists
 7. **Builds HTML email** - Creates responsive dark/light mode email
 8. **Sends via SMTP** - Delivers through configurable SMTP provider (defaults to iCloud)
@@ -53,10 +54,11 @@ RETRY_DELAY_MS = 1000          // Initial retry delay (doubles each attempt)
 | Function | Purpose |
 |----------|---------|
 | `validateEnv()` | Check required environment variables at startup |
+| `shouldRunNow()` | Decide whether this scheduled slot should send |
 | `retryWithBackoff()` | Exponential backoff wrapper (3 retries) |
 | `getRaindropItems()` | Fetch bookmarks from Raindrop API |
-| `groupSimilarTags()` | Categorize tags to improve recommendation diversity |
-| `getRecommendations()` | Get AI-powered article suggestions |
+| `fetchOneRecForTag()` | Pick one usable NewsAPI article for a tag |
+| `getNewsRecommendations()` | Collect recommendations across top tags, one per site |
 | `buildEmailHtml()` | Generate responsive HTML email |
 | `sendEmail()` | Send via configurable SMTP |
 
@@ -93,9 +95,11 @@ RETRY_DELAY_MS = 1000          // Initial retry delay (doubles each attempt)
 ## GitHub Actions
 
 ### Schedule
-- **Workflow fires**: 3x daily at 03:00, 15:00, 19:00 UTC
+- **Workflow fires**: 3x daily at 03:00, 15:00, 19:00 UTC, one cron entry per slot
+- **Late runs**: GitHub often starts runs late, so the script reads the entry that fired (`SCHEDULE_CRON`). Keep the entries separate
 - **Actual send time**: Controlled by `DIGEST_SCHEDULE` + `DIGEST_TIME` secrets
-- **Default**: Sunday mornings at 8am PT (`weekly` + `morning`)
+- **Default**: Sunday at 15:00 UTC (`weekly` + `morning`)
+- **Owner's copy**: the schedule is disabled on purpose (December 2026). Don't re-enable it unless asked
 - **Manual trigger**: Available from Actions tab
 
 ### Secrets Required
@@ -124,8 +128,8 @@ cp env.example .env
 # 2. Fill in credentials
 # Edit .env with your values
 
-# 3. Run
-npm start
+# 3. Run and send right away
+FORCE_SEND=true npm start
 ```
 
 ### Preview Email Without Sending
@@ -137,14 +141,14 @@ console.log('Preview saved to preview.html');
 // Comment out: await sendEmail(html);
 ```
 
-## AI Recommendation Strategy
+## Recommendation Strategy
 
 ### Tag Weighting
 - Read Later tags: **3x weight** (current active interests)
 - Archive tags: **1x weight** (historical interests)
 - Year tags filtered out (2024, 2025, etc.)
 
-### Content Preferences by Category
+### Content Preferences by Category (guidance, not enforced in code)
 | Category | Prefer | Avoid |
 |----------|--------|-------|
 | Media (games, movies, books) | Thoughtful essays, cultural criticism, personal reflections | Industry news, revenue reports, "Top X" lists |
@@ -156,7 +160,7 @@ Titles are rejected if they match:
 - Start with "Top" or "Best"
 - "5 Essential Tips" pattern
 - "X Strategies/Ways/Things/Trends" pattern
-- Retries up to 2 times per tag group
+- Number-plus-adjective titles such as "7 Proven ..." are rejected too
 
 ## File Structure
 
@@ -192,18 +196,19 @@ pour-over-for-raindrop/
 ## Troubleshooting
 
 ### No Digest Sent
-- Check if >5 items in Read Later collection (MIN_ITEMS_THRESHOLD)
+- Check there are more than 5 items in Read Later (MIN_ITEMS_THRESHOLD)
+- Check the workflow is enabled in the Actions tab
 - Verify COLLECTION_ID matches your collection
 - Check GitHub Actions logs for errors
 
 ### Email Not Arriving
 - Verify SMTP credentials
 - Ensure using app-specific password (not regular iCloud password)
-- Test locally with `npm start`
+- Test locally with `FORCE_SEND=true npm start`
 
 ### Recommendations Not Appearing
 - Script gracefully skips recommendations if NewsAPI fails
-- Requires `NEWS_API_KEY` (or `NEWSAPI_KEY` secret in GitHub Actions)
+- Requires `ARCHIVE_ID` and `NEWS_API_KEY` (the `NEWSAPI_KEY` secret in GitHub Actions)
 - Check key validity at https://newsapi.org
 
 ## Context for AI Assistants
@@ -211,7 +216,7 @@ pour-over-for-raindrop/
 When working on this project:
 
 1. **Reliability over features** - Must work consistently every scheduled run
-2. **Simplicity valued** - Avoid over-engineering; it's one 500-line file by design
+2. **Simplicity valued** - Avoid over-engineering; it's a single file by design
 3. **Email quality matters** - Formatting is important for daily reading
 4. **Substantive recommendations** - Avoid clickbait; prefer deep, thoughtful content
 5. **Production-ready** - The code works; suggest improvements, not fixes
@@ -230,4 +235,4 @@ When working on this project:
 
 ---
 
-**Last Updated**: 2026-03-25
+**Last Updated**: 2026-12-02

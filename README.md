@@ -111,7 +111,7 @@ The default configuration uses iCloud Mail, but you can use any SMTP provider. H
 
 1. Go to [Apple ID Management](https://appleid.apple.com/account/manage)
 2. Sign in and navigate to "App-Specific Passwords"
-3. Generate a new password for "Raindrop Digest"
+3. Generate a new password for "Pour Over"
 4. Use your `@icloud.com` email as `SMTP_USER`
 
 No need to set `SMTP_HOST` or `SMTP_PORT` — the defaults work for iCloud.
